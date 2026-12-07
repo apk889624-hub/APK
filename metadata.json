@@ -1,0 +1,6 @@
+{
+  "name": "RP BOY ADMIN",
+  "description": "Field employee, retailer, attendance, sales, task, and reporting management app for Airtel Distributor Office.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

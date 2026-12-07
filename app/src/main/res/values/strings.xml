@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">RP BOY ADMIN</string>
+    <string name="subtitle_airtel_distributor">Airtel Distributor Field Operations</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="admin_access_only">Authorized Admin Access Only • No Public Registration</string>
+    <string name="unauthorized_title">Access Restricted</string>
+    <string name="unauthorized_message">This account is not authorized as an RP BOY ADMIN operator. Sign in with an authorized administrator Google account.</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_employees">Employees</string>
+    <string name="nav_retailers">Retailers</string>
+    <string name="nav_operations">Operations</string>
+    <string name="nav_reports">Reports</string>
+    <string name="export_pdf">Export PDF</string>
+    <string name="export_excel">Export Excel</string>
+</resources>

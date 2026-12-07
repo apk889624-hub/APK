@@ -1,0 +1,254 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Airtel distributor office administrator account.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the admin" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN"] },
+        "active": { "type": "boolean" },
+        "fcmToken": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Field employee managed by RP BOY ADMIN and synced with RP BOY EMPLOYEE.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Linked Firebase Auth UID when employee signs in" },
+        "employeeCode": { "type": "string", "description": "Unique employee code such as RPB-1001" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "territory": { "type": "string" },
+        "role": { "type": "string", "enum": ["FIELD_EXECUTIVE", "SUPERVISOR"] },
+        "active": { "type": "boolean" },
+        "locationConsentGranted": { "type": "boolean" },
+        "photoUrl": { "type": "string" },
+        "fcmToken": { "type": "string" },
+        "monthlySalesTarget": { "type": "number" },
+        "monthlyRechargeTarget": { "type": "number" },
+        "passwordResetRequestedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "employeeCode",
+        "name",
+        "email",
+        "phone",
+        "territory",
+        "role",
+        "active",
+        "locationConsentGranted",
+        "monthlySalesTarget",
+        "monthlyRechargeTarget",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Retailer": {
+      "title": "Retailer",
+      "description": "Airtel POS retailer assigned to field employees.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "outletCode": { "type": "string" },
+        "assignedEmployeeId": { "type": "string" },
+        "assignedEmployeeName": { "type": "string" },
+        "assignedEmployeeUid": { "type": "string" },
+        "active": { "type": "boolean" },
+        "totalSalesAmount": { "type": "number" },
+        "totalRechargeAmount": { "type": "number" },
+        "lastTransactionAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "mobileNumber",
+        "address",
+        "active",
+        "totalSalesAmount",
+        "totalRechargeAmount",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily employee check-in/check-out and consent-verified location log.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string" },
+        "employeeCode": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "employeeUid": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["PRESENT", "LATE", "HALF_DAY", "ABSENT"] },
+        "checkInTime": { "type": "string", "format": "date-time" },
+        "checkOutTime": { "type": "string", "format": "date-time" },
+        "checkInLat": { "type": "number" },
+        "checkInLng": { "type": "number" },
+        "checkInAddress": { "type": "string" },
+        "checkOutAddress": { "type": "string" },
+        "locationConsentVerified": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "employeeId",
+        "employeeCode",
+        "employeeName",
+        "dateKey",
+        "status",
+        "locationConsentVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SalesTransaction": {
+      "title": "SalesTransaction",
+      "description": "Sales or recharge transaction logged for a retailer and employee.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["SALE", "RECHARGE"] },
+        "category": { "type": "string" },
+        "amount": { "type": "number" },
+        "commission": { "type": "number" },
+        "employeeId": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "employeeUid": { "type": "string" },
+        "retailerId": { "type": "string" },
+        "retailerName": { "type": "string" },
+        "referenceNumber": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["COMPLETED", "PENDING", "CANCELLED"] },
+        "receiptUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "type",
+        "category",
+        "amount",
+        "commission",
+        "employeeId",
+        "employeeName",
+        "retailerId",
+        "retailerName",
+        "referenceNumber",
+        "dateKey",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FieldTask": {
+      "title": "FieldTask",
+      "description": "Field task assigned by admin to an employee with deadline tracking.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "assignedEmployeeId": { "type": "string" },
+        "assignedEmployeeName": { "type": "string" },
+        "assignedEmployeeUid": { "type": "string" },
+        "retailerId": { "type": "string" },
+        "retailerName": { "type": "string" },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "status": { "type": "string", "enum": ["PENDING", "IN_PROGRESS", "COMPLETED", "OVERDUE"] },
+        "dueDateKey": { "type": "string" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "description",
+        "assignedEmployeeId",
+        "assignedEmployeeName",
+        "priority",
+        "status",
+        "dueDateKey",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Broadcast, individual employee alert, or task reminder notification.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["ALL", "INDIVIDUAL", "TASK_REMINDER"] },
+        "targetEmployeeId": { "type": "string" },
+        "targetEmployeeName": { "type": "string" },
+        "targetEmployeeUid": { "type": "string" },
+        "relatedTaskId": { "type": "string" },
+        "fcmTopic": { "type": "string" },
+        "deliveryStatus": { "type": "string", "enum": ["SENT", "QUEUED"] },
+        "readByUids": { "type": "array" },
+        "sentBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "message",
+        "targetType",
+        "deliveryStatus",
+        "readByUids",
+        "sentBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin records"
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Field employee directory and performance targets"
+    },
+    "/retailers/{retailerId}": {
+      "schema": { "$ref": "#/entities/Retailer" },
+      "description": "Airtel retailer directory and assignment records"
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily employee check-in/check-out records"
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/SalesTransaction" },
+      "description": "Sales and recharge transaction ledger"
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/FieldTask" },
+      "description": "Employee field tasks and deadlines"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Admin-dispatched employee notifications and task reminders"
+    }
+  }
+}

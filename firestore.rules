@@ -1,0 +1,317 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'apk889624@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // Entity validators
+    function isValidAdminUser(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.role in ['SUPER_ADMIN', 'ADMIN'] &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512));
+    }
+
+    function isValidEmployee(data) {
+      return data.employeeCode is string && data.employeeCode.size() >= 2 && data.employeeCode.size() <= 32 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 &&
+             data.territory is string && data.territory.size() >= 2 && data.territory.size() <= 80 &&
+             data.role in ['FIELD_EXECUTIVE', 'SUPERVISOR'] &&
+             data.active is bool &&
+             data.locationConsentGranted is bool &&
+             data.monthlySalesTarget is number && data.monthlySalesTarget >= 0 &&
+             data.monthlyRechargeTarget is number && data.monthlyRechargeTarget >= 0 &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             (!('uid' in data) || (data.uid is string && data.uid.size() <= 128)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512)) &&
+             (!('passwordResetRequestedAt' in data) || isValidTimestamp(data.passwordResetRequestedAt));
+    }
+
+    function isValidRetailer(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.mobileNumber is string && data.mobileNumber.size() >= 7 && data.mobileNumber.size() <= 20 &&
+             data.address is string && data.address.size() >= 3 && data.address.size() <= 250 &&
+             data.active is bool &&
+             data.totalSalesAmount is number && data.totalSalesAmount >= 0 &&
+             data.totalRechargeAmount is number && data.totalRechargeAmount >= 0 &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             (!('outletCode' in data) || (data.outletCode is string && data.outletCode.size() <= 40)) &&
+             (!('assignedEmployeeId' in data) || (data.assignedEmployeeId is string && data.assignedEmployeeId.size() <= 128)) &&
+             (!('assignedEmployeeName' in data) || (data.assignedEmployeeName is string && data.assignedEmployeeName.size() <= 80)) &&
+             (!('assignedEmployeeUid' in data) || (data.assignedEmployeeUid is string && data.assignedEmployeeUid.size() <= 128)) &&
+             (!('lastTransactionAt' in data) || isValidTimestamp(data.lastTransactionAt));
+    }
+
+    function isValidAttendance(data) {
+      return data.employeeId is string && data.employeeId.size() >= 1 && data.employeeId.size() <= 128 &&
+             data.employeeCode is string && data.employeeCode.size() >= 2 && data.employeeCode.size() <= 32 &&
+             data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 80 &&
+             isValidDateKey(data.dateKey) &&
+             data.status in ['PRESENT', 'LATE', 'HALF_DAY', 'ABSENT'] &&
+             data.locationConsentVerified is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             (!('employeeUid' in data) || (data.employeeUid is string && data.employeeUid.size() <= 128)) &&
+             (!('checkInTime' in data) || isValidTimestamp(data.checkInTime)) &&
+             (!('checkOutTime' in data) || isValidTimestamp(data.checkOutTime)) &&
+             (!('checkInLat' in data) || data.checkInLat is number) &&
+             (!('checkInLng' in data) || data.checkInLng is number) &&
+             (!('checkInAddress' in data) || (data.checkInAddress is string && data.checkInAddress.size() <= 250)) &&
+             (!('checkOutAddress' in data) || (data.checkOutAddress is string && data.checkOutAddress.size() <= 250)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 400));
+    }
+
+    function isValidTransaction(data) {
+      return data.type in ['SALE', 'RECHARGE'] &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+             data.amount is number && data.amount > 0 &&
+             data.commission is number && data.commission >= 0 &&
+             data.employeeId is string && data.employeeId.size() >= 1 && data.employeeId.size() <= 128 &&
+             data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 80 &&
+             data.retailerId is string && data.retailerId.size() >= 1 && data.retailerId.size() <= 128 &&
+             data.retailerName is string && data.retailerName.size() >= 2 && data.retailerName.size() <= 100 &&
+             data.referenceNumber is string && data.referenceNumber.size() >= 2 && data.referenceNumber.size() <= 60 &&
+             isValidDateKey(data.dateKey) &&
+             data.status in ['COMPLETED', 'PENDING', 'CANCELLED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             (!('employeeUid' in data) || (data.employeeUid is string && data.employeeUid.size() <= 128)) &&
+             (!('receiptUrl' in data) || (data.receiptUrl is string && data.receiptUrl.size() <= 500));
+    }
+
+    function isValidTask(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.assignedEmployeeId is string && data.assignedEmployeeId.size() >= 1 && data.assignedEmployeeId.size() <= 128 &&
+             data.assignedEmployeeName is string && data.assignedEmployeeName.size() >= 2 && data.assignedEmployeeName.size() <= 80 &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.status in ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'OVERDUE'] &&
+             isValidDateKey(data.dueDateKey) &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             (!('assignedEmployeeUid' in data) || (data.assignedEmployeeUid is string && data.assignedEmployeeUid.size() <= 128)) &&
+             (!('retailerId' in data) || (data.retailerId is string && data.retailerId.size() <= 128)) &&
+             (!('retailerName' in data) || (data.retailerName is string && data.retailerName.size() <= 100)) &&
+             (!('completedAt' in data) || isValidTimestamp(data.completedAt));
+    }
+
+    function isValidNotification(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 2 && data.message.size() <= 600 &&
+             data.targetType in ['ALL', 'INDIVIDUAL', 'TASK_REMINDER'] &&
+             data.deliveryStatus in ['SENT', 'QUEUED'] &&
+             data.readByUids is list && data.readByUids.size() <= 200 &&
+             (data.readByUids.size() == 0 || data.readByUids[0] is string) &&
+             data.sentBy is string && data.sentBy.size() >= 1 && data.sentBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             (!('targetEmployeeId' in data) || (data.targetEmployeeId is string && data.targetEmployeeId.size() <= 128)) &&
+             (!('targetEmployeeName' in data) || (data.targetEmployeeName is string && data.targetEmployeeName.size() <= 80)) &&
+             (!('targetEmployeeUid' in data) || (data.targetEmployeeUid is string && data.targetEmployeeUid.size() <= 128)) &&
+             (!('relatedTaskId' in data) || (data.relatedTaskId is string && data.relatedTaskId.size() <= 128)) &&
+             (!('fcmTopic' in data) || (data.fcmTopic is string && data.fcmTopic.size() <= 120));
+    }
+
+    // 1. Admins collection
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isSignedIn() && request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid) &&
+                       isAdmin() &&
+                       isValidAdminUser(incoming()) &&
+                       incoming().uid == adminUid &&
+                       incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'fcmToken', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(adminUid) &&
+                       isAdmin() &&
+                       isValidAdminUser(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'fcmToken', 'updatedAt']);
+      allow delete: if isValidId(adminUid) && isBootstrappedAdmin() && adminUid != request.auth.uid;
+    }
+
+    // 2. Employees collection
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(employeeId) &&
+                       isAdmin() &&
+                       isValidEmployee(incoming()) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['employeeCode', 'name', 'email', 'phone', 'territory', 'role', 'active', 'locationConsentGranted', 'monthlySalesTarget', 'monthlyRechargeTarget', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'employeeCode', 'name', 'email', 'phone', 'territory', 'role', 'active', 'locationConsentGranted', 'photoUrl', 'fcmToken', 'monthlySalesTarget', 'monthlyRechargeTarget', 'passwordResetRequestedAt', 'createdBy', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(employeeId) &&
+                       isSignedIn() &&
+                       isValidEmployee(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'employeeCode', 'name', 'email', 'phone', 'territory', 'role', 'active', 'locationConsentGranted', 'photoUrl', 'fcmToken', 'monthlySalesTarget', 'monthlyRechargeTarget', 'passwordResetRequestedAt', 'updatedAt'])) ||
+                         (existing().uid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['fcmToken', 'locationConsentGranted', 'photoUrl', 'updatedAt']))
+                       );
+      allow delete: if isValidId(employeeId) && isAdmin();
+    }
+
+    // 3. Retailers collection
+    match /retailers/{retailerId} {
+      allow get: if isValidId(retailerId) && (isAdmin() || (isSignedIn() && existing().assignedEmployeeUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.assignedEmployeeUid == request.auth.uid);
+      allow create: if isValidId(retailerId) &&
+                       isAdmin() &&
+                       isValidRetailer(incoming()) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['name', 'mobileNumber', 'address', 'active', 'totalSalesAmount', 'totalRechargeAmount', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'mobileNumber', 'address', 'outletCode', 'assignedEmployeeId', 'assignedEmployeeName', 'assignedEmployeeUid', 'active', 'totalSalesAmount', 'totalRechargeAmount', 'lastTransactionAt', 'createdBy', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(retailerId) &&
+                       isAdmin() &&
+                       isValidRetailer(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobileNumber', 'address', 'outletCode', 'assignedEmployeeId', 'assignedEmployeeName', 'assignedEmployeeUid', 'active', 'totalSalesAmount', 'totalRechargeAmount', 'lastTransactionAt', 'updatedAt']);
+      allow delete: if isValidId(retailerId) && isAdmin();
+    }
+
+    // 4. Attendance collection
+    match /attendance/{attendanceId} {
+      allow get: if isValidId(attendanceId) && (isAdmin() || (isSignedIn() && existing().employeeUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.employeeUid == request.auth.uid);
+      allow create: if isValidId(attendanceId) &&
+                       isSignedIn() &&
+                       isValidAttendance(incoming()) &&
+                       (isAdmin() || incoming().employeeUid == request.auth.uid) &&
+                       exists(/databases/$(database)/documents/employees/$(incoming().employeeId)) &&
+                       incoming().keys().hasAll(['employeeId', 'employeeCode', 'employeeName', 'dateKey', 'status', 'locationConsentVerified', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['employeeId', 'employeeCode', 'employeeName', 'employeeUid', 'dateKey', 'status', 'checkInTime', 'checkOutTime', 'checkInLat', 'checkInLng', 'checkInAddress', 'checkOutAddress', 'locationConsentVerified', 'notes', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(attendanceId) &&
+                       isSignedIn() &&
+                       isValidAttendance(incoming()) &&
+                       incoming().employeeId == existing().employeeId &&
+                       incoming().dateKey == existing().dateKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['employeeCode', 'employeeName', 'employeeUid', 'status', 'checkInTime', 'checkOutTime', 'checkInLat', 'checkInLng', 'checkInAddress', 'checkOutAddress', 'locationConsentVerified', 'notes', 'updatedAt'])) ||
+                         (existing().employeeUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTime', 'checkOutAddress', 'notes', 'updatedAt']))
+                       );
+      allow delete: if isValidId(attendanceId) && isAdmin();
+    }
+
+    // 5. Sales & Recharge Transactions collection
+    match /transactions/{transactionId} {
+      allow get: if isValidId(transactionId) && (isAdmin() || (isSignedIn() && existing().employeeUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.employeeUid == request.auth.uid);
+      allow create: if isValidId(transactionId) &&
+                       isSignedIn() &&
+                       isValidTransaction(incoming()) &&
+                       (isAdmin() || incoming().employeeUid == request.auth.uid) &&
+                       exists(/databases/$(database)/documents/employees/$(incoming().employeeId)) &&
+                       exists(/databases/$(database)/documents/retailers/$(incoming().retailerId)) &&
+                       incoming().keys().hasAll(['type', 'category', 'amount', 'commission', 'employeeId', 'employeeName', 'retailerId', 'retailerName', 'referenceNumber', 'dateKey', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['type', 'category', 'amount', 'commission', 'employeeId', 'employeeName', 'employeeUid', 'retailerId', 'retailerName', 'referenceNumber', 'dateKey', 'status', 'receiptUrl', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(transactionId) &&
+                       isAdmin() &&
+                       isValidTransaction(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['type', 'category', 'amount', 'commission', 'employeeId', 'employeeName', 'employeeUid', 'retailerId', 'retailerName', 'referenceNumber', 'dateKey', 'status', 'receiptUrl', 'updatedAt']);
+      allow delete: if isValidId(transactionId) && isAdmin();
+    }
+
+    // 6. Tasks collection
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && (isAdmin() || (isSignedIn() && existing().assignedEmployeeUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.assignedEmployeeUid == request.auth.uid);
+      allow create: if isValidId(taskId) &&
+                       isAdmin() &&
+                       isValidTask(incoming()) &&
+                       incoming().createdBy == request.auth.uid &&
+                       exists(/databases/$(database)/documents/employees/$(incoming().assignedEmployeeId)) &&
+                       incoming().keys().hasAll(['title', 'description', 'assignedEmployeeId', 'assignedEmployeeName', 'priority', 'status', 'dueDateKey', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'description', 'assignedEmployeeId', 'assignedEmployeeName', 'assignedEmployeeUid', 'retailerId', 'retailerName', 'priority', 'status', 'dueDateKey', 'completedAt', 'createdBy', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(taskId) &&
+                       isSignedIn() &&
+                       isValidTask(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'assignedEmployeeId', 'assignedEmployeeName', 'assignedEmployeeUid', 'retailerId', 'retailerName', 'priority', 'status', 'dueDateKey', 'completedAt', 'updatedAt'])) ||
+                         (existing().assignedEmployeeUid == request.auth.uid && existing().status != 'COMPLETED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedAt', 'updatedAt']))
+                       );
+      allow delete: if isValidId(taskId) && isAdmin();
+    }
+
+    // 7. Notifications collection
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && (existing().targetType == 'ALL' || existing().targetEmployeeUid == request.auth.uid)));
+      allow list: if isAdmin() || (isSignedIn() && (resource.data.targetType == 'ALL' || resource.data.targetEmployeeUid == request.auth.uid));
+      allow create: if isValidId(notificationId) &&
+                       isAdmin() &&
+                       isValidNotification(incoming()) &&
+                       incoming().sentBy == request.auth.uid &&
+                       incoming().keys().hasAll(['title', 'message', 'targetType', 'deliveryStatus', 'readByUids', 'sentBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'message', 'targetType', 'targetEmployeeId', 'targetEmployeeName', 'targetEmployeeUid', 'relatedTaskId', 'fcmTopic', 'deliveryStatus', 'readByUids', 'sentBy', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(notificationId) &&
+                       isSignedIn() &&
+                       isValidNotification(incoming()) &&
+                       incoming().sentBy == existing().sentBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'targetType', 'targetEmployeeId', 'targetEmployeeName', 'targetEmployeeUid', 'relatedTaskId', 'fcmTopic', 'deliveryStatus', 'readByUids', 'updatedAt'])) ||
+                         ((existing().targetType == 'ALL' || existing().targetEmployeeUid == request.auth.uid) && incoming().diff(existing()).affectedKeys().hasOnly(['readByUids', 'updatedAt']))
+                       );
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+  }
+}
